@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-const props = defineProps({ event: Object })
+const props = defineProps({ event: Object, glow: Boolean })
 defineEmits(['open', 'toggle'])
 
 // Split-color: hard-stop gradient with one band per owner.
@@ -14,7 +14,7 @@ const bg = computed(() => {
 </script>
 
 <template>
-  <div class="card" :class="{ complete: event.complete }" :style="{ background: bg }" @click="$emit('open', event.id)">
+  <div class="card" :class="{ complete: event.complete, glow: glow && event.mine }" :style="{ background: bg }" @click="$emit('open', event.id)">
     <div class="bar">
       <span v-for="s in event.segments" :key="s.id" :style="{ background: s.color }" />
     </div>
@@ -32,13 +32,21 @@ const bg = computed(() => {
 </template>
 
 <style scoped>
-.card { border: 1px solid var(--line); border-radius: 8px; padding: 0 10px 8px; cursor: pointer; overflow: hidden; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 0 14px 14px; cursor: pointer; overflow: hidden; }
 .card.complete { opacity: .6; }
-.bar { display: flex; height: 5px; margin: 0 -10px 8px; }
+.card.glow { animation: glow 2.4s ease-in-out infinite; border-color: var(--accent); }
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 4px 0 color-mix(in srgb, var(--accent) 50%, transparent); }
+  50% { box-shadow: 0 0 16px 3px color-mix(in srgb, var(--accent) 80%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.glow { animation: none; box-shadow: 0 0 12px 2px color-mix(in srgb, var(--accent) 70%, transparent); }
+}
+.bar { display: flex; height: 5px; margin: 0 -14px 12px; }
 .bar span { flex: 1; }
-.title { font-weight: 600; margin-bottom: 4px; }
+.title { font-weight: 600; margin-bottom: 8px; }
 .small { font-size: 12px; }
 ul { list-style: none; margin: 0; padding: 0; }
-li { display: flex; gap: 6px; align-items: center; padding: 2px 0; }
+li { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
 .due { margin-left: auto; }
 </style>

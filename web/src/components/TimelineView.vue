@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-const props = defineProps({ events: Array })
+const props = defineProps({ events: Array, glow: Boolean })
 defineEmits(['open'])
 
 const day = (s) => Date.parse(s + 'T00:00:00Z') / 864e5
@@ -31,7 +31,7 @@ function pos(s) {
 <template>
   <div v-if="dated.length" class="tl">
     <div class="axis"><span v-for="t in ticks" :key="t.label" :style="{ left: t.pct + '%' }">{{ t.label }}</span></div>
-    <div v-for="e in dated" :key="e.key" class="row" @click="$emit('open', e.id)">
+    <div v-for="e in dated" :key="e.key" class="row" :class="{ glow: glow && e.mine }" @click="$emit('open', e.id)">
       <div class="label">{{ e.complete ? '✓ ' : '' }}{{ e.title }} <span class="muted">· {{ e.category }}</span></div>
       <div class="lanes">
         <div v-for="s in e.segments.filter((x) => x.end)" :key="s.id" class="lane">
@@ -45,13 +45,19 @@ function pos(s) {
 </template>
 
 <style scoped>
-.tl { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.tl { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; }
 .axis { position: relative; height: 18px; margin-left: 220px; font-size: 11px; color: var(--muted); }
 .axis span { position: absolute; transform: translateX(-2px); }
-.row { display: flex; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.row { display: flex; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
 .label { flex: 0 0 220px; padding-right: 8px; font-weight: 500; }
-.lanes { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.lanes { flex: 1; display: flex; flex-direction: column; gap: 5px; }
 .lane { position: relative; height: 18px; }
 .seg { position: absolute; height: 100%; border-radius: 4px; color: #fff; font-size: 11px; padding: 0 6px; overflow: hidden; white-space: nowrap; min-width: 6px; }
-.undated { margin-top: 10px; }
+.undated { margin-top: 16px; }
+.row.glow .label { animation: glow 2.4s ease-in-out infinite; }
+@keyframes glow {
+  0%, 100% { text-shadow: 0 0 2px var(--accent); }
+  50% { text-shadow: 0 0 10px var(--accent), 0 0 3px var(--accent); }
+}
+@media (prefers-reduced-motion: reduce) { .row.glow .label { animation: none; text-shadow: 0 0 8px var(--accent); } }
 </style>

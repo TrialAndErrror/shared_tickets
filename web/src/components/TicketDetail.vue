@@ -1,13 +1,13 @@
 <script setup>
 import { reactive } from 'vue'
-const props = defineProps({ ticket: Object, ownerColors: Object })
+const props = defineProps({ ticket: Object, ownerColors: Object, me: String })
 const emit = defineEmits(['close', 'update', 'remove', 'addPart', 'patchPart', 'removePart'])
-const np = reactive({ owner: '', title: '', startDate: '', dueDate: '' })
+const np = reactive({ owner: props.me || '', title: '', startDate: '', dueDate: '' })
 
 function add() {
   if (!np.owner.trim()) return
   emit('addPart', props.ticket.id, { ...np })
-  Object.assign(np, { owner: '', title: '', startDate: '', dueDate: '' })
+  Object.assign(np, { owner: props.me || '', title: '', startDate: '', dueDate: '' })
 }
 </script>
 
@@ -47,11 +47,11 @@ function add() {
 
 <style scoped>
 .overlay { position: fixed; inset: 0; background: #0008; display: grid; place-items: center; z-index: 10; }
-.modal { background: var(--bg); border-radius: 10px; padding: 16px; width: min(760px, 94vw); max-height: 90vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
-header { display: flex; gap: 8px; }
+.modal { background: var(--bg); border-radius: 10px; padding: 24px; width: min(760px, 94vw); max-height: 90vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+header { display: flex; gap: 10px; }
 .t { flex: 1; font-size: 18px; font-weight: 600; }
-h4 { margin: 8px 0 0; }
-.part { display: flex; gap: 6px; align-items: center; }
+h4 { margin: 12px 0 0; }
+.part { display: flex; gap: 8px; padding: 2px 0; align-items: center; }
 .grow { flex: 1; min-width: 0; }
-footer { margin-top: 8px; }
+footer { margin-top: 12px; }
 </style>
