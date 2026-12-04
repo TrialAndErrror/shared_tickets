@@ -1,0 +1,14 @@
+:root {
+  --bg: #f6f7f9; --surface: #fff; --text: #1c2330; --muted: #6b7587; --line: #e2e6ec; --accent: #4f8cff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14171d; --surface: #1d2129; --text: #e8ecf3; --muted: #8b95a7; --line: #2c323d; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 5px 10px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+input, select, textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.muted { color: var(--muted); }
