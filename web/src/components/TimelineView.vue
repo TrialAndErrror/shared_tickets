@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
+import PlusTile from './PlusTile.vue'
 const props = defineProps({ events: Array, glow: Boolean })
-defineEmits(['open'])
+defineEmits(['open', 'new'])
 
 const day = (s) => Date.parse(s + 'T00:00:00Z') / 864e5
 const dated = computed(() => props.events.filter((e) => e.segments.some((s) => s.end)))
@@ -40,7 +41,8 @@ function pos(s) {
       </div>
     </div>
   </div>
-  <p v-else class="muted">No dated work yet — add start/due dates to parts.</p>
+  <p v-else class="muted">No dated work yet — give someone's part a due date.</p>
+  <div class="add"><PlusTile label="New ticket" @click="$emit('new', '')" /></div>
   <div v-if="undated.length" class="undated muted">Undated: {{ undated.map((e) => e.title).join(', ') }}</div>
 </template>
 
@@ -54,6 +56,7 @@ function pos(s) {
 .lane { position: relative; height: 18px; }
 .seg { position: absolute; height: 100%; border-radius: 4px; color: #fff; font-size: 11px; padding: 0 6px; overflow: hidden; white-space: nowrap; min-width: 6px; }
 .undated { margin-top: 16px; }
+.add { display: flex; justify-content: center; margin-top: 16px; }
 .row.glow .label { animation: glow 2.4s ease-in-out infinite; }
 @keyframes glow {
   0%, 100% { text-shadow: 0 0 2px var(--accent); }

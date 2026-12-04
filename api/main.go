@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -57,7 +59,7 @@ func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-User")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -74,6 +76,20 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func fail(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+// actor is who made the request. There are no accounts: the UI sends the name
+// the person typed in the header, and it may be empty.
+func actor(r *http.Request) string {
+	n := r.Header.Get("X-User")
+	if u, err := url.QueryUnescape(n); err == nil {
+		n = u
+	}
+	n = strings.TrimSpace(n)
+	if r := []rune(n); len(r) > 40 {
+		n = string(r[:40])
+	}
+	return n
 }
 
 func newID() string {
@@ -101,11 +117,12 @@ func (s *server) load(w http.ResponseWriter, r *http.Request, id primitive.Objec
 		}
 		return nil, false
 	}
+	t.normalize()
 	return &t, true
 }
 
 func (s *server) save(w http.ResponseWriter, r *http.Request, t *Ticket) {
-	t.recompute()
+	t.sync(actor(r))
 	t.UpdatedAt = time.Now().UTC()
 	if t.Parts == nil {
 		t.Parts = []Part{}
@@ -118,7 +135,7 @@ func (s *server) save(w http.ResponseWriter, r *http.Request, t *Ticket) {
 }
 
 func (s *server) list(w http.ResponseWriter, r *http.Request) {
-	cur, err := s.col.Find(r.Context(), bson.M{}, options.Find().SetSort(bson.M{"createdAt": -1}))
+	cur, err := s.col.Find(r.Context(), bson.M{}, options.Find().SetSort(bson.M{"createdAt": 1}))
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -127,6 +144,9 @@ func (s *server) list(w http.ResponseWriter, r *http.Request) {
 	if err := cur.All(r.Context(), &out); err != nil {
 		fail(w, 500, err.Error())
 		return
+	}
+	for i := range out {
+		out[i].normalize()
 	}
 	writeJSON(w, 200, out)
 }
@@ -137,13 +157,16 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "title required")
 		return
 	}
+	by := actor(r)
 	t.ID = primitive.NewObjectID()
 	t.CreatedAt = time.Now().UTC()
+	t.CreatedBy = by
+	t.Status, t.CompletedAt, t.Complete, t.History = "Not Started", nil, false, nil
+	t.log(by, "created", "", "", "")
 	for i := range t.Parts {
 		t.Parts[i].ID = newID()
 		t.Parts[i].Done, t.Parts[i].DoneAt = false, nil
 	}
-	t.recompute()
 	t.UpdatedAt = t.CreatedAt
 	if t.Parts == nil {
 		t.Parts = []Part{}
@@ -172,7 +195,7 @@ func (s *server) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Title, Description, Category *string
+		Title, Description, Category, Status *string
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		fail(w, 400, "bad json")
@@ -190,6 +213,24 @@ func (s *server) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Category != nil {
 		t.Category = *in.Category
+	}
+	if in.Status != nil {
+		if !validStatus(*in.Status) {
+			fail(w, 400, "invalid status")
+			return
+		}
+		by := actor(r)
+		// Marking a ticket Done by hand means its parts are done too.
+		if *in.Status == "Done" {
+			now := time.Now().UTC()
+			for i := range t.Parts {
+				if p := &t.Parts[i]; !p.Done {
+					p.Done, p.DoneAt = true, &now
+					t.log(by, "part_done", "", "", p.Owner)
+				}
+			}
+		}
+		t.setStatus(*in.Status, by, "")
 	}
 	s.save(w, r, t)
 }
@@ -222,6 +263,7 @@ func (s *server) addPart(w http.ResponseWriter, r *http.Request) {
 	}
 	p.ID, p.Done, p.DoneAt = newID(), false, nil
 	t.Parts = append(t.Parts, p)
+	t.log(actor(r), "part_added", "", p.DueDate, p.Owner)
 	s.save(w, r, t)
 }
 
@@ -256,7 +298,8 @@ func (s *server) patchPart(w http.ResponseWriter, r *http.Request) {
 		if in.StartDate != nil {
 			p.StartDate = *in.StartDate
 		}
-		if in.DueDate != nil {
+		if in.DueDate != nil && *in.DueDate != p.DueDate {
+			t.log(actor(r), "due_changed", p.DueDate, *in.DueDate, p.Owner)
 			p.DueDate = *in.DueDate
 		}
 		if in.Done != nil && *in.Done != p.Done {
@@ -264,8 +307,10 @@ func (s *server) patchPart(w http.ResponseWriter, r *http.Request) {
 			if p.Done {
 				now := time.Now().UTC()
 				p.DoneAt = &now
+				t.log(actor(r), "part_done", "", "", p.Owner)
 			} else {
 				p.DoneAt = nil
+				t.log(actor(r), "part_undone", "", "", p.Owner)
 			}
 		}
 		s.save(w, r, t)
@@ -287,6 +332,8 @@ func (s *server) deletePart(w http.ResponseWriter, r *http.Request) {
 	for _, p := range t.Parts {
 		if p.ID != r.PathValue("pid") {
 			kept = append(kept, p)
+		} else {
+			t.log(actor(r), "part_removed", "", "", p.Owner)
 		}
 	}
 	t.Parts = kept

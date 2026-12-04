@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
+import { STATUSES } from '../stats'
 const props = defineProps({ event: Object, glow: Boolean })
-defineEmits(['open', 'toggle'])
+defineEmits(['open', 'toggle', 'status'])
 
 // Split-color: hard-stop gradient with one band per owner.
 const bg = computed(() => {
@@ -19,6 +20,11 @@ const bg = computed(() => {
       <span v-for="s in event.segments" :key="s.id" :style="{ background: s.color }" />
     </div>
     <div class="title">{{ event.complete ? '✓ ' : '' }}{{ event.title }}</div>
+    <label class="status" :data-status="event.status" @click.stop>
+      <select :value="event.status" aria-label="Status" @change="$emit('status', event.id, $event.target.value)">
+        <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
+      </select>
+    </label>
     <div v-if="event.ticketComplete === false && event.segments[0]" class="muted small">part of a shared ticket</div>
     <ul>
       <li v-for="s in event.segments" :key="s.id">
@@ -46,6 +52,22 @@ const bg = computed(() => {
 .bar span { flex: 1; }
 .title { font-weight: 600; margin-bottom: 8px; }
 .small { font-size: 12px; }
+/* a quiet pill: colored dot + label, native arrow replaced by a small chevron */
+.status { --c: var(--muted); display: inline-flex; align-items: center; position: relative; margin-bottom: 8px; }
+.status::before { content: ''; position: absolute; left: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); pointer-events: none; }
+.status select {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  font-size: 12px; font-weight: 500; line-height: 1.2;
+  padding: 3px 24px 3px 24px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  background: color-mix(in srgb, var(--c) 14%, transparent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238b95a7' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 9px center;
+}
+.status select:hover, .status select:focus-visible { border-color: var(--c); outline: none; }
+.status[data-status='In Progress'] { --c: #4f8cff; }
+.status[data-status='In Review'] { --c: #f2b705; }
+.status[data-status='Done'] { --c: #2fbf71; }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
 .due { margin-left: auto; }

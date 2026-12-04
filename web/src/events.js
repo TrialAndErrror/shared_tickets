@@ -20,13 +20,14 @@ export function toEvents(tickets, owners) {
     description: t.description,
     category: t.category || 'Uncategorized',
     complete: t.complete,
+    status: t.status || (t.complete ? 'Done' : 'Not Started'),
     segments: t.parts.map((p) => ({
       id: p.id,
       owner: p.owner,
       title: p.title,
       color: ownerColor(p.owner, owners),
-      start: p.startDate || p.dueDate || null,
-      end: p.dueDate || p.startDate || null,
+      start: p.dueDate || p.startDate || null, // dates are a single due date now; old start dates still render
+      end: p.dueDate || null,
       done: p.done,
     })),
   }))

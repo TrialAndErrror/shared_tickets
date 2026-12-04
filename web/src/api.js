@@ -1,7 +1,14 @@
+// Who is acting, for the ticket history. Same localStorage key App.vue writes.
+function who() {
+  try { return localStorage.getItem('st.name') || '' } catch { return '' }
+}
+
 async function req(method, path, body) {
+  const headers = { 'X-User': encodeURIComponent(who()) }
+  if (body) headers['Content-Type'] = 'application/json'
   const res = await fetch('/api' + path, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText)
